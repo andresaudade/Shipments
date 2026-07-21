@@ -1,0 +1,35 @@
+---
+description: Python 3.12, FastAPI and Pydantic v2 coding standards
+globs:
+  - "app/**/*.py"
+alwaysApply: false
+---
+
+# Python and FastAPI standards
+
+- Use Python 3.12-compatible syntax.
+- Add type annotations to public functions and methods.
+- Use `async def` for I/O-bound operations.
+- Await all asynchronous operations.
+- Never call blocking I/O directly from an async route.
+- Keep functions focused and reasonably small.
+- Use descriptive English names.
+- Avoid broad `except Exception` handlers unless logging or translating errors.
+
+# FastAPI
+
+- Version business endpoints under `/api/v1`.
+- Keep route handlers thin.
+- Define request and response schemas.
+- Use `response_model`.
+- Return appropriate HTTP status codes.
+- Use dependencies for authentication and shared context.
+- Do not expose stack traces or internal exception messages.
+
+# Pydantic v2
+
+- Use Pydantic v2 APIs.
+- Prefer `ConfigDict`.
+- Do not introduce Pydantic v1 validators or configuration.
+- Validate lengths, enums, identifiers and domain constraints.
+- Keep API schemas separate from persistence documents.

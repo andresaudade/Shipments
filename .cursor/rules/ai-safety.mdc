@@ -1,0 +1,40 @@
+---
+description: Verification and safety requirements for AI-generated changes
+globs:
+alwaysApply: true
+---
+
+# Responsible AI-assisted development
+
+Treat generated code as an untrusted proposal that requires engineering review.
+
+Before accepting a generated change:
+
+- Verify that packages, methods and configuration options really exist.
+- Confirm compatibility with installed dependency versions.
+- Review every modified file and the complete Git diff.
+- Check async and await correctness.
+- Check database query scope and performance.
+- Check authentication and authorization boundaries.
+- Check input and output validation.
+- Check error handling.
+- Check for exposed secrets or sensitive information.
+- Check whether the solution is more complex than necessary.
+- Add or update automated tests.
+
+Never:
+
+- Invent library APIs, endpoints or environment variables.
+- Include real credentials or production data in prompts.
+- bypass tests, validation or security controls.
+- assume generated code is correct because it compiles.
+- modify unrelated files without explaining why.
+- silently change public API behavior.
+
+When uncertain:
+
+1. State the uncertainty.
+2. Inspect existing project examples.
+3. Consult official documentation when available.
+4. Implement the smallest verifiable change.
+5. Run tests and review the diff.

@@ -1,0 +1,23 @@
+---
+description: MongoDB and Beanie persistence standards
+globs:
+  - "app/models/**/*.py"
+  - "app/repositories/**/*.py"
+  - "app/db/**/*.py"
+alwaysApply: false
+---
+
+# MongoDB and Beanie
+
+- Use Beanie documents only as persistence models.
+- Keep database queries inside repositories.
+- Use async database operations.
+- Await every query, insert, update and delete operation.
+- Use timezone-aware UTC datetimes.
+- Add indexes for unique and frequently filtered fields.
+- Paginate collection endpoints.
+- Avoid unbounded `find_all` operations.
+- Never build raw MongoDB expressions from untrusted request values.
+- Prefer atomic updates for state transitions and concurrent modifications.
+- Handle duplicate-key errors explicitly.
+- Do not return Beanie documents directly from API routes.

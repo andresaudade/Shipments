@@ -1,0 +1,37 @@
+---
+description: Architecture and project-wide conventions for the logistics backend
+globs:
+alwaysApply: true
+---
+
+# Project architecture
+
+This repository is a logistics backend built with Python 3.12, FastAPI,
+Pydantic v2, MongoDB and Beanie.
+
+Follow this dependency direction:
+
+API route
+→ service
+→ repository
+→ Beanie document or external integration
+
+Directory responsibilities:
+
+- `app/api/routes`: HTTP transport only.
+- `app/schemas`: request and response schemas.
+- `app/services`: business logic and use cases.
+- `app/repositories`: persistence operations.
+- `app/models`: Beanie documents.
+- `app/core`: configuration, security, exceptions and logging.
+- `app/integrations`: external systems and providers.
+
+Rules:
+
+- Never put business logic in route handlers.
+- Never query Beanie documents directly from route handlers.
+- Do not create circular dependencies.
+- Prefer dependency injection for services and repositories.
+- Make changes small and reviewable.
+- Do not refactor unrelated files.
+- Follow existing patterns before introducing new abstractions.

@@ -1,0 +1,27 @@
+---
+description: Automated testing requirements using pytest
+globs:
+  - "tests/**/*.py"
+  - "app/**/*.py"
+alwaysApply: false
+---
+
+# Testing standards
+
+- Use pytest.
+- Use pytest-asyncio for asynchronous behavior when required.
+- Add tests for each new business behavior.
+- Prefer unit tests for services and business rules.
+- Add integration tests for routes, repositories and database behavior.
+- Use fixtures for reusable setup.
+- Mock external services, not the code being tested.
+- Test successful behavior, validation failures and expected errors.
+- Do not remove assertions or weaken tests to make them pass.
+- Use Arrange, Act and Assert structure.
+
+Before completing a change:
+
+1. Run the relevant tests.
+2. Run the full suite when practical.
+3. Report the commands executed.
+4. Report failures honestly.
