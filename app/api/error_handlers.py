@@ -1,5 +1,7 @@
 """Translate domain errors into stable HTTP responses."""
 
+import logging
+
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
@@ -8,6 +10,9 @@ from app.exceptions.shipment import (
     ShipmentAlreadyExistsError,
     ShipmentNotFoundError,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 def register_error_handlers(app: FastAPI) -> None:
@@ -60,5 +65,29 @@ def register_error_handlers(app: FastAPI) -> None:
                         "The estimated delivery date must be after shipment creation."
                     ),
                 }
+            },
+        )
+
+    @app.exception_handler(Exception)
+    async def unhandled_exception_handler(
+        request: Request,
+        exc: Exception,
+    ) -> JSONResponse:
+        logger.exception(
+            "Unhandled application error on %s",
+            request.url.path,
+            exc_info=(type(exc), exc, exc.__traceback__),
+            extra={"request_id": getattr(request.state, "request_id", None)},
+        )
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={
+                "error": {
+                    "code": "INTERNAL_SERVER_ERROR",
+                    "message": "An unexpected error occurred.",
+                }
+            },
+            headers={
+                "X-Request-ID": getattr(request.state, "request_id", "unknown"),
             },
         )

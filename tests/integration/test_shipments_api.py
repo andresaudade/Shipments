@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 from app.exceptions.shipment import ShipmentAlreadyExistsError, ShipmentNotFoundError
+from app.main import app
 from app.models.shipment import ShipmentStatus
 from app.schemas.shipment import (
     PaginationMetadata,
@@ -46,6 +47,7 @@ async def test_create_shipment_validates_http_and_invokes_service(
     response = await api_client.post("/api/v1/shipments", json=shipment_payload)
 
     assert response.status_code == 201
+    assert response.headers["X-Request-ID"]
     assert response.json()["tracking_number"] == "SHP-2026-0001"
     command = shipment_service_mock.create_shipment.await_args.args[0]
     assert command.tracking_number == "SHP-2026-0001"
@@ -104,3 +106,28 @@ async def test_duplicate_uses_standard_error_envelope(
 
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "SHIPMENT_ALREADY_EXISTS"
+
+
+async def test_unexpected_error_is_sanitized(
+    shipment_service_mock: AsyncMock,
+) -> None:
+    shipment_service_mock.get_shipment.side_effect = RuntimeError(
+        "sensitive internal database detail"
+    )
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+
+    async with httpx.AsyncClient(
+        transport=transport,
+        base_url="http://test",
+    ) as client:
+        response = await client.get("/api/v1/shipments/SHP-2026-0001")
+
+    assert response.status_code == 500
+    assert response.json() == {
+        "error": {
+            "code": "INTERNAL_SERVER_ERROR",
+            "message": "An unexpected error occurred.",
+        }
+    }
+    assert "sensitive internal database detail" not in response.text
+    assert "Traceback" not in response.text

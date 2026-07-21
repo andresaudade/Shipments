@@ -5,9 +5,11 @@ from fastapi import FastAPI
 from pymongo import AsyncMongoClient
 
 from app.api.error_handlers import register_error_handlers
+from app.api.middleware import register_observability_middleware
 from app.api.routes.health import router as health_router
 from app.api.routes.shipments import router as shipments_router
 from app.core.config import get_settings
+from app.core.logging import configure_logging
 from app.db.database import initialize_database
 
 
@@ -23,6 +25,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await client.close()
 
 
+settings = get_settings()
+configure_logging(settings.log_level)
+
 app = FastAPI(
     title="Logistics Integration API",
     description="API para la gestión e integración de operaciones logísticas.",
@@ -31,6 +36,7 @@ app = FastAPI(
 )
 
 register_error_handlers(app)
+register_observability_middleware(app)
 
 app.include_router(
     health_router,

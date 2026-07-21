@@ -1,5 +1,6 @@
 """Shipment business use cases."""
 
+import logging
 from datetime import UTC, datetime
 
 from app.exceptions.shipment import (
@@ -19,6 +20,9 @@ from app.schemas.shipment import (
     ShipmentUpdate,
     normalize_tracking_number,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 class ShipmentService:
@@ -49,6 +53,13 @@ class ShipmentService:
             created = await self.repository.create(shipment)
         except ShipmentPersistenceConflictError as exc:
             raise ShipmentAlreadyExistsError from exc
+        logger.info(
+            "shipment_created",
+            extra={
+                "shipment_id": str(created.id),
+                "shipment_status": created.status.value,
+            },
+        )
         return self._to_response(created)
 
     async def get_shipment(self, tracking_number: str) -> ShipmentResponse:

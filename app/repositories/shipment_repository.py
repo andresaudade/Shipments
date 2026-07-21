@@ -1,25 +1,49 @@
 """Beanie-backed shipment persistence operations."""
 
+import logging
+from time import perf_counter
+
 from pymongo.errors import DuplicateKeyError
 
 from app.exceptions.shipment import ShipmentPersistenceConflictError
 from app.models.shipment import Shipment, ShipmentStatus
 
 
+logger = logging.getLogger(__name__)
+
+
+def _log_mongo_query(operation: str, started_at: float) -> None:
+    logger.info(
+        "mongo_query",
+        extra={
+            "database_operation": operation,
+            "collection": "shipments",
+            "duration_ms": round((perf_counter() - started_at) * 1000, 3),
+        },
+    )
+
+
 class ShipmentRepository:
     """Encapsulate MongoDB access for shipments."""
 
     async def create(self, shipment: Shipment) -> Shipment:
+        started_at = perf_counter()
         try:
             return await shipment.insert()
         except DuplicateKeyError as exc:
             raise ShipmentPersistenceConflictError from exc
+        finally:
+            _log_mongo_query("insert", started_at)
 
     async def get_by_tracking_number(
         self,
         tracking_number: str,
     ) -> Shipment | None:
-        return await Shipment.find_one(Shipment.tracking_number == tracking_number)
+        started_at = perf_counter()
+        try:
+            return await Shipment.find_one(Shipment.tracking_number == tracking_number)
+        finally:
+            _log_mongo_query("find_one", started_at)
 
     async def list(
         self,
@@ -28,19 +52,35 @@ class ShipmentRepository:
         limit: int,
         status: ShipmentStatus | None = None,
     ) -> list[Shipment]:
+        started_at = perf_counter()
         query = Shipment.find(
             Shipment.status == status if status is not None else {}
         )
-        return await query.sort(-Shipment.created_at).skip(skip).limit(limit).to_list()
+        try:
+            return await query.sort(-Shipment.created_at).skip(skip).limit(limit).to_list()
+        finally:
+            _log_mongo_query("find_many", started_at)
 
     async def count(self, *, status: ShipmentStatus | None = None) -> int:
+        started_at = perf_counter()
         query = Shipment.find(
             Shipment.status == status if status is not None else {}
         )
-        return await query.count()
+        try:
+            return await query.count()
+        finally:
+            _log_mongo_query("count", started_at)
 
     async def update(self, shipment: Shipment) -> Shipment:
-        return await shipment.save()
+        started_at = perf_counter()
+        try:
+            return await shipment.save()
+        finally:
+            _log_mongo_query("replace", started_at)
 
     async def delete(self, shipment: Shipment) -> None:
-        await shipment.delete()
+        started_at = perf_counter()
+        try:
+            await shipment.delete()
+        finally:
+            _log_mongo_query("delete", started_at)
