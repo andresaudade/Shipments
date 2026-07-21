@@ -1,0 +1,131 @@
+"""Shipment business use cases."""
+
+from datetime import UTC, datetime
+
+from app.exceptions.shipment import (
+    InvalidShipmentDeliveryDateError,
+    ShipmentAlreadyExistsError,
+    ShipmentNotFoundError,
+    ShipmentPersistenceConflictError,
+)
+from app.models.shipment import Location, Shipment, ShipmentStatus
+from app.repositories.shipment_repository import ShipmentRepository
+from app.schemas.shipment import (
+    LocationSchema,
+    PaginationMetadata,
+    ShipmentCreate,
+    ShipmentListResponse,
+    ShipmentResponse,
+    ShipmentUpdate,
+    normalize_tracking_number,
+)
+
+
+class ShipmentService:
+    """Coordinate shipment rules and persistence."""
+
+    def __init__(self, repository: ShipmentRepository) -> None:
+        self.repository = repository
+
+    async def create_shipment(self, data: ShipmentCreate) -> ShipmentResponse:
+        tracking_number = normalize_tracking_number(data.tracking_number)
+        if await self.repository.get_by_tracking_number(tracking_number) is not None:
+            raise ShipmentAlreadyExistsError
+
+        now = datetime.now(UTC)
+        self._validate_estimated_delivery(data.estimated_delivery_at, now)
+        shipment = Shipment(
+            tracking_number=tracking_number,
+            customer_reference=data.customer_reference,
+            origin=Location(**data.origin.model_dump()),
+            destination=Location(**data.destination.model_dump()),
+            status=ShipmentStatus.CREATED,
+            carrier=data.carrier,
+            estimated_delivery_at=data.estimated_delivery_at,
+            created_at=now,
+            updated_at=now,
+        )
+        try:
+            created = await self.repository.create(shipment)
+        except ShipmentPersistenceConflictError as exc:
+            raise ShipmentAlreadyExistsError from exc
+        return self._to_response(created)
+
+    async def get_shipment(self, tracking_number: str) -> ShipmentResponse:
+        shipment = await self._get_existing(tracking_number)
+        return self._to_response(shipment)
+
+    async def list_shipments(
+        self,
+        *,
+        offset: int,
+        limit: int,
+        status: ShipmentStatus | None,
+    ) -> ShipmentListResponse:
+        shipments = await self.repository.list(
+            skip=offset,
+            limit=limit,
+            status=status,
+        )
+        total = await self.repository.count(status=status)
+        return ShipmentListResponse(
+            items=[self._to_response(shipment) for shipment in shipments],
+            pagination=PaginationMetadata(
+                offset=offset,
+                limit=limit,
+                total=total,
+            ),
+        )
+
+    async def update_shipment(
+        self,
+        tracking_number: str,
+        data: ShipmentUpdate,
+    ) -> ShipmentResponse:
+        shipment = await self._get_existing(tracking_number)
+        changes = data.model_dump(exclude_unset=True)
+        if "estimated_delivery_at" in changes:
+            self._validate_estimated_delivery(
+                changes["estimated_delivery_at"], shipment.created_at
+            )
+        for field_name, value in changes.items():
+            setattr(shipment, field_name, value)
+        shipment.updated_at = datetime.now(UTC)
+        updated = await self.repository.update(shipment)
+        return self._to_response(updated)
+
+    async def delete_shipment(self, tracking_number: str) -> None:
+        shipment = await self._get_existing(tracking_number)
+        await self.repository.delete(shipment)
+
+    async def _get_existing(self, tracking_number: str) -> Shipment:
+        normalized = normalize_tracking_number(tracking_number)
+        shipment = await self.repository.get_by_tracking_number(normalized)
+        if shipment is None:
+            raise ShipmentNotFoundError
+        return shipment
+
+    @staticmethod
+    def _validate_estimated_delivery(
+        estimated_delivery_at: datetime | None,
+        earliest: datetime,
+    ) -> None:
+        if estimated_delivery_at is not None and estimated_delivery_at <= earliest:
+            raise InvalidShipmentDeliveryDateError
+
+    @staticmethod
+    def _to_response(shipment: Shipment) -> ShipmentResponse:
+        if shipment.id is None:
+            raise RuntimeError("persisted shipment has no identifier")
+        return ShipmentResponse(
+            id=str(shipment.id),
+            tracking_number=shipment.tracking_number,
+            customer_reference=shipment.customer_reference,
+            origin=LocationSchema.model_validate(shipment.origin.model_dump()),
+            destination=LocationSchema.model_validate(shipment.destination.model_dump()),
+            status=shipment.status,
+            carrier=shipment.carrier,
+            estimated_delivery_at=shipment.estimated_delivery_at,
+            created_at=shipment.created_at,
+            updated_at=shipment.updated_at,
+        )
