@@ -71,7 +71,8 @@ async def test_create_sets_backend_fields_and_calls_repository(
     repository.get_by_tracking_number.return_value = None
 
     async def persist(shipment: Shipment) -> Shipment:
-        shipment.id = PydanticObjectId()
+        if shipment.id is None:
+            shipment.id = PydanticObjectId()
         return shipment
 
     repository.create.side_effect = persist
@@ -83,6 +84,10 @@ async def test_create_sets_backend_fields_and_calls_repository(
     assert result.created_at == result.updated_at
     repository.get_by_tracking_number.assert_awaited_once_with("SHP-2026-0001")
     repository.create.assert_awaited_once()
+    persisted = repository.create.await_args.args[0]
+    assert len(persisted.pending_events) == 1
+    assert persisted.pending_events[0].event.event_type == "shipment.created"
+    assert persisted.pending_events[0].event.data["shipment_id"] == result.id
 
 
 async def test_create_rejects_duplicate_before_insert(

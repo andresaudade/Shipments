@@ -33,7 +33,8 @@ async def shipment_creation_flow(
     repository.get_by_tracking_number.return_value = None
 
     async def persist(shipment: Shipment) -> Shipment:
-        shipment.id = PydanticObjectId()
+        if shipment.id is None:
+            shipment.id = PydanticObjectId()
         return shipment
 
     repository.create.side_effect = persist

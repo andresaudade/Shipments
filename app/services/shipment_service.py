@@ -3,12 +3,17 @@
 import logging
 from datetime import UTC, datetime
 
+from beanie import PydanticObjectId
+
+from app.core.logging import request_id_context
+from app.events.shipment_created import build_shipment_created_event
 from app.exceptions.shipment import (
     InvalidShipmentDeliveryDateError,
     ShipmentAlreadyExistsError,
     ShipmentNotFoundError,
     ShipmentPersistenceConflictError,
 )
+from app.models.outbox import PendingOutboxEvent
 from app.models.shipment import Location, Shipment, ShipmentStatus
 from app.repositories.shipment_repository import ShipmentRepository
 from app.schemas.shipment import (
@@ -38,7 +43,16 @@ class ShipmentService:
 
         now = datetime.now(UTC)
         self._validate_estimated_delivery(data.estimated_delivery_at, now)
+        shipment_id = PydanticObjectId()
+        correlation_id = request_id_context.get() or str(shipment_id)
+        event = build_shipment_created_event(
+            shipment_id=str(shipment_id),
+            tracking_number=tracking_number,
+            status=ShipmentStatus.CREATED.value,
+            correlation_id=correlation_id,
+        )
         shipment = Shipment(
+            id=shipment_id,
             tracking_number=tracking_number,
             customer_reference=data.customer_reference,
             origin=Location(**data.origin.model_dump()),
@@ -48,6 +62,7 @@ class ShipmentService:
             estimated_delivery_at=data.estimated_delivery_at,
             created_at=now,
             updated_at=now,
+            pending_events=[PendingOutboxEvent(event=event)],
         )
         try:
             created = await self.repository.create(shipment)

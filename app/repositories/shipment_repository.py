@@ -1,8 +1,13 @@
 """Beanie-backed shipment persistence operations."""
 
-import logging
-from time import perf_counter
+from __future__ import annotations
 
+import logging
+from datetime import UTC, datetime
+from time import perf_counter
+from uuid import UUID
+
+from beanie import PydanticObjectId
 from pymongo.errors import DuplicateKeyError
 
 from app.exceptions.shipment import ShipmentPersistenceConflictError
@@ -84,3 +89,59 @@ class ShipmentRepository:
             await shipment.delete()
         finally:
             _log_mongo_query("delete", started_at)
+
+    async def list_with_pending_events(self, *, limit: int) -> list[Shipment]:
+        """Return a bounded batch of aggregates containing outbox events."""
+
+        started_at = perf_counter()
+        try:
+            return await (
+                Shipment.find({"pending_events.0": {"$exists": True}})
+                .sort(Shipment.created_at)
+                .limit(limit)
+                .to_list()
+            )
+        finally:
+            _log_mongo_query("find_pending_outbox", started_at)
+
+    async def mark_event_published(
+        self,
+        *,
+        shipment_id: PydanticObjectId,
+        event_id: UUID,
+    ) -> None:
+        """Remove an event only after Azure accepted it."""
+
+        started_at = perf_counter()
+        try:
+            await Shipment.find_one(Shipment.id == shipment_id).update(
+                {
+                    "$pull": {
+                        "pending_events": {"event.event_id": event_id},
+                    }
+                }
+            )
+        finally:
+            _log_mongo_query("acknowledge_outbox", started_at)
+
+    async def record_event_attempt(
+        self,
+        *,
+        shipment_id: PydanticObjectId,
+        event_id: UUID,
+    ) -> None:
+        """Record a failed publication attempt without storing error details."""
+
+        started_at = perf_counter()
+        try:
+            await Shipment.find_one(Shipment.id == shipment_id).update(
+                {
+                    "$inc": {"pending_events.$[item].attempts": 1},
+                    "$set": {
+                        "pending_events.$[item].last_attempt_at": datetime.now(UTC),
+                    },
+                },
+                array_filters=[{"item.event.event_id": event_id}],
+            )
+        finally:
+            _log_mongo_query("record_outbox_attempt", started_at)

@@ -13,6 +13,11 @@ class Settings(BaseSettings):
     mongodb_uri: str = Field(default="mongodb://localhost:27017")
     mongodb_database: str = Field(default="logistics")
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    azure_service_bus_namespace: str | None = None
+    azure_service_bus_topic: str = "logistics-events"
+    azure_service_bus_audit_subscription: str = "audit"
+    outbox_poll_interval_seconds: float = Field(default=2.0, gt=0)
+    outbox_batch_size: int = Field(default=20, ge=1, le=100)
 
     model_config = SettingsConfigDict(
         env_file=".env",
