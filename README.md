@@ -220,6 +220,56 @@ Terminal 3, consumidor Azure → Auditoría:
 .venv/bin/python -m app.workers.audit_consumer
 ```
 
+## Ejecutar con Docker
+
+La misma imagen se reutiliza para la API y los workers. Dentro de la red de
+Compose, MongoDB se resuelve mediante `mongodb:27017`; `localhost` dentro del
+contenedor apuntaría al propio contenedor de la aplicación.
+
+La imagen instala únicamente `requirements-runtime.txt`; las dependencias de
+pruebas y desarrollo no se incluyen en producción.
+
+Construir y levantar MongoDB con la API:
+
+```bash
+docker compose up -d --build mongodb api
+docker compose ps
+```
+
+Consultar logs:
+
+```bash
+docker compose logs -f api
+```
+
+Levantar también los workers:
+
+```bash
+docker compose --profile workers up -d --build
+docker compose logs -f outbox-worker audit-consumer
+```
+
+`DefaultAzureCredential` no puede utilizar automáticamente la sesión `az login`
+del host desde dentro del contenedor. Para workers locales en Docker se deben
+definir `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` y `AZURE_CLIENT_SECRET` de una
+identidad con mínimo privilegio. En Azure se deben omitir esos secretos y usar
+Managed Identity.
+
+Detener los servicios sin eliminar MongoDB:
+
+```bash
+docker compose --profile workers stop
+```
+
+Eliminar contenedores conservando el volumen:
+
+```bash
+docker compose --profile workers down
+```
+
+No usar `docker compose down -v` salvo que se quiera eliminar toda la información
+local de MongoDB.
+
 ## API de Shipments
 
 | Método | Endpoint | Descripción |

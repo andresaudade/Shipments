@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.git
+.github
+.venv
+.pytest_cache
+.coverage
+htmlcov
+__pycache__
+*.py[cod]
+.DS_Store
+.idea
+.vscode
+docs
+scripts
+tests
