@@ -30,7 +30,7 @@ def test_json_formatter_includes_event_context_and_request_id() -> None:
     finally:
         reset_request_id(token)
 
-    assert payload["event"] == "shipment_created"
+    assert payload["events"] == "shipment_created"
     assert payload["request_id"] == "request-123"
     assert payload["shipment_id"] == "shipment-123"
     assert payload["level"] == "INFO"
